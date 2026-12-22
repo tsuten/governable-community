@@ -1,3 +1,79 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
-# Create your tests here.
+from .models import Channel, Message, Organization, Profile
+
+
+class EmailLoginTests(TestCase):
+    def test_login_page_asks_for_email_and_password(self):
+        response = self.client.get(reverse('account_login'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="login"')
+        self.assertContains(response, 'name="password"')
+        self.assertNotContains(response, 'name="username"')
+
+    def test_login_with_email_and_password(self):
+        user = get_user_model().objects.create_user(
+            username='member', email='member@example.com', password='Sup3r-secret!'
+        )
+
+        response = self.client.post(
+            reverse('account_login'),
+            {'login': 'member@example.com', 'password': 'Sup3r-secret!'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
+
+
+class ProfileTests(TestCase):
+    def test_profile_is_created_with_new_user(self):
+        user = get_user_model().objects.create_user(username='newbie', password='x')
+
+        self.assertTrue(Profile.objects.filter(user=user).exists())
+        self.assertEqual(user.profile.display_name, '')
+
+
+class ChannelPageTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='member', email='member@example.com', password='Sup3r-secret!'
+        )
+        organization = Organization.objects.create(name='Gov')
+        self.general = Channel.objects.create(organization=organization, name='general')
+        self.random = Channel.objects.create(organization=organization, name='random')
+        Message.objects.create(channel=self.general, author=self.user, content='general-msg')
+        Message.objects.create(channel=self.random, author=self.user, content='random-msg')
+
+    def test_requires_login(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('account_login'), response['Location'])
+
+    def test_shows_only_messages_of_selected_channel(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('channel_detail', args=[self.random.pk]))
+
+        self.assertContains(response, 'random-msg')
+        self.assertNotContains(response, 'general-msg')
+        self.assertContains(response, reverse('channel_detail', args=[self.general.pk]))
+
+    def test_home_selects_first_channel(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.context['selected_channel'], self.general)
+
+    def test_shows_author_avatar(self):
+        self.user.profile.avatar = 'avatars/member.png'
+        self.user.profile.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('channel_detail', args=[self.general.pk]))
+
+        self.assertContains(response, '<img class="avatar" src="/media/avatars/member.png"')
