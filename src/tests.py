@@ -62,12 +62,32 @@ class ChannelPageTests(TestCase):
         self.assertNotContains(response, 'general-msg')
         self.assertContains(response, reverse('channel_detail', args=[self.general.pk]))
 
+    def test_message_author_shows_display_name(self):
+        self.user.profile.display_name = 'つてん'
+        self.user.profile.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('channel_detail', args=[self.general.pk]))
+
+        self.assertContains(response, '<strong>つてん</strong>')
+
     def test_home_selects_first_channel(self):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse('home'))
 
         self.assertEqual(response.context['selected_channel'], self.general)
+
+    def test_lists_members_in_right_panel(self):
+        get_user_model().objects.create_user(username='hanako', password='x')
+        get_user_model().objects.create_user(username='ghost', password='x', is_active=False)
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'hanako')
+        self.assertContains(response, 'class="members"')
+        self.assertNotContains(response, 'ghost')
 
     def test_shows_author_avatar(self):
         self.user.profile.avatar = 'avatars/member.png'

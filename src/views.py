@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, render
 
@@ -8,6 +9,12 @@ from .models import Channel, Message
 def home(request, pk=None):
     channels = Channel.objects.select_related('organization').order_by(
         'organization__name', 'name'
+    )
+    members = (
+        get_user_model()
+        .objects.filter(is_active=True)
+        .select_related('profile')
+        .order_by('username')
     )
 
     if pk is None:
@@ -27,6 +34,7 @@ def home(request, pk=None):
         'src/home.html',
         {
             'channels': channels,
+            'members': members,
             'selected_channel': selected,
             'messages': messages,
         },
