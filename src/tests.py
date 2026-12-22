@@ -78,6 +78,15 @@ class ChannelPageTests(TestCase):
 
         self.assertEqual(response.context['selected_channel'], self.general)
 
+    def test_sidebar_shows_current_user_at_bottom(self):
+        self.user.profile.display_name = 'サイドバー太郎'
+        self.user.profile.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, '<span class="user-name">サイドバー太郎</span>')
+
     def test_lists_members_in_right_panel(self):
         get_user_model().objects.create_user(username='hanako', password='x')
         get_user_model().objects.create_user(username='ghost', password='x', is_active=False)
