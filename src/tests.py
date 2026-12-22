@@ -78,6 +78,23 @@ class ChannelPageTests(TestCase):
 
         self.assertEqual(response.context['selected_channel'], self.general)
 
+    def test_posting_creates_message_in_selected_channel(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('channel_detail', args=[self.random.pk]), {'content': 'new-msg'}
+        )
+
+        self.assertRedirects(response, reverse('channel_detail', args=[self.random.pk]))
+        self.assertTrue(Message.objects.filter(channel=self.random, author=self.user, content='new-msg').exists())
+
+    def test_posting_blank_content_is_ignored(self):
+        self.client.force_login(self.user)
+
+        self.client.post(reverse('channel_detail', args=[self.random.pk]), {'content': '   '})
+
+        self.assertEqual(Message.objects.filter(channel=self.random).count(), 1)
+
     def test_sidebar_shows_current_user_at_bottom(self):
         self.user.profile.display_name = 'サイドバー太郎'
         self.user.profile.save()

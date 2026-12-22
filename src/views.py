@@ -1,8 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from .models import Channel, Message
+
+EMOJIS = ['😀', '😂', '😊', '😍', '🥳', '👍', '🙏', '🎉', '🔥', '✅', '❤️', '🤔', '👀', '🙌', '💡', '🚀', '😅', '🍣', '🍵', '✨', '📌', '🗓️', '💬', '😢']
 
 
 @login_required
@@ -22,6 +24,12 @@ def home(request, pk=None):
     else:
         selected = get_object_or_404(channels, pk=pk)
 
+    if request.method == 'POST' and selected is not None:
+        content = request.POST.get('content', '').strip()
+        if content:
+            Message.objects.create(channel=selected, author=request.user, content=content)
+        return redirect('channel_detail', pk=selected.pk)
+
     messages = []
     if selected is not None:
         messages = (
@@ -37,5 +45,6 @@ def home(request, pk=None):
             'members': members,
             'selected_channel': selected,
             'messages': messages,
+            'emojis': EMOJIS,
         },
     )
