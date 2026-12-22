@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from .forms import ProfileForm
 from .models import Channel, Message
 
 EMOJIS = ['😀', '😂', '😊', '😍', '🥳', '👍', '🙏', '🎉', '🔥', '✅', '❤️', '🤔', '👀', '🙌', '💡', '🚀', '😅', '🍣', '🍵', '✨', '📌', '🗓️', '💬', '😢']
@@ -24,7 +25,15 @@ def home(request, pk=None):
     else:
         selected = get_object_or_404(channels, pk=pk)
 
-    if request.method == 'POST' and selected is not None:
+    profile_form = ProfileForm(instance=request.user.profile)
+    show_settings = False
+    if request.method == 'POST' and request.POST.get('form') == 'profile':
+        profile_form = ProfileForm(request.POST, request.FILES, instance=request.user.profile)
+        if profile_form.is_valid():
+            profile_form.save()
+            return redirect(request.path)
+        show_settings = True
+    elif request.method == 'POST' and selected is not None:
         content = request.POST.get('content', '').strip()
         if content:
             Message.objects.create(channel=selected, author=request.user, content=content)
@@ -46,5 +55,7 @@ def home(request, pk=None):
             'selected_channel': selected,
             'messages': messages,
             'emojis': EMOJIS,
+            'profile_form': profile_form,
+            'show_settings': show_settings,
         },
     )

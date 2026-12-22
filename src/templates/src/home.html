@@ -11,7 +11,21 @@
     .sidebar .channels { flex: 1; overflow-y: auto; }
     .sidebar-user { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid #1e1f22; font-size: 14px; }
     .sidebar-user .avatar { width: 32px; height: 32px; }
-    .sidebar-user .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-weight: 600; }
+    .sidebar-user .user-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; font-weight: 600; }
+    .sidebar-user .settings-button { background: none; border: 0; color: #cfd2d8; font-size: 18px; padding: 4px; cursor: pointer; }
+    .modal[hidden] { display: none; }
+    .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; z-index: 10; }
+    .modal-dialog { width: 440px; max-width: calc(100vw - 32px); background: #fff; border-radius: 10px; padding: 20px 24px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+    .modal-close { background: none; border: 0; font-size: 22px; cursor: pointer; color: #6b7280; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .field input[type="text"], .field textarea { width: 100%; padding: 8px 10px; font: inherit; border: 1px solid #c9cdd4; border-radius: 6px; }
+    .field .errorlist { color: #c0392b; font-size: 13px; margin: 4px 0 0; padding: 0; list-style: none; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .modal-actions button { padding: 8px 16px; border-radius: 6px; border: 1px solid #c9cdd4; background: #fff; cursor: pointer; font: inherit; }
+    .modal-actions button[type="submit"] { background: #5865f2; border-color: #5865f2; color: #fff; font-weight: 600; }
     .sidebar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin: 16px 16px 6px; color: #949ba4; }
     .sidebar a { display: block; padding: 6px 16px; color: #cfd2d8; text-decoration: none; }
     .sidebar a:hover { background: #3a3d44; }
@@ -66,6 +80,7 @@
         {% endif %}
         <span class="user-name">{% if profile.display_name %}{{ profile.display_name }}{% else %}{{ user.get_username }}{% endif %}</span>
       {% endwith %}
+      <button type="button" class="settings-button" id="open-settings" title="設定" aria-label="設定">⚙</button>
     </div>
   </nav>
 
@@ -153,6 +168,46 @@
     {% endfor %}
   </aside>
 
+  <div class="modal" id="settings-modal" {% if not show_settings %}hidden{% endif %}>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <header class="modal-header">
+        <h2 id="settings-title">プロフィール設定</h2>
+        <button type="button" class="modal-close" aria-label="閉じる">×</button>
+      </header>
+      <form method="post" enctype="multipart/form-data" action="{{ request.path }}">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="profile">
+        {{ profile_form.non_field_errors }}
+        {% for field in profile_form %}
+          <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+        <div class="modal-actions">
+          <button type="button" class="modal-cancel">キャンセル</button>
+          <button type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
+  <script>
+    (function () {
+      const modal = document.getElementById('settings-modal');
+      const open = function () { modal.hidden = false; };
+      const close = function () { modal.hidden = true; };
+      document.getElementById('open-settings').addEventListener('click', open);
+      modal.querySelector('.modal-close').addEventListener('click', close);
+      modal.querySelector('.modal-cancel').addEventListener('click', close);
+      modal.addEventListener('click', function (event) {
+        if (event.target === modal) close();
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') close();
+      });
+    })();
+  </script>
 </body>
 </html>

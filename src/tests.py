@@ -71,12 +71,14 @@ class ChannelPageTests(TestCase):
 
         self.assertContains(response, '<strong>つてん</strong>')
 
-    def test_home_selects_first_channel(self):
+    def test_sidebar_shows_current_user_at_bottom(self):
+        self.user.profile.display_name = 'サイドバー太郎'
+        self.user.profile.save()
         self.client.force_login(self.user)
 
         response = self.client.get(reverse('home'))
 
-        self.assertEqual(response.context['selected_channel'], self.general)
+        self.assertContains(response, '<span class="user-name">サイドバー太郎</span>')
 
     def test_posting_creates_message_in_selected_channel(self):
         self.client.force_login(self.user)
@@ -95,14 +97,33 @@ class ChannelPageTests(TestCase):
 
         self.assertEqual(Message.objects.filter(channel=self.random).count(), 1)
 
-    def test_sidebar_shows_current_user_at_bottom(self):
-        self.user.profile.display_name = 'サイドバー太郎'
-        self.user.profile.save()
+    def test_profile_settings_updates_profile(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('home'), {'form': 'profile', 'display_name': '新しい名前', 'bio': '自己紹介'}
+        )
+
+        self.assertRedirects(response, reverse('home'))
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.display_name, '新しい名前')
+        self.assertEqual(self.user.profile.bio, '自己紹介')
+
+    def test_invalid_profile_settings_keeps_modal_open(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse('home'), {'form': 'profile', 'display_name': 'x' * 51})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="settings-modal" >')
+        self.assertTrue(response.context['show_settings'])
+
+    def test_home_selects_first_channel(self):
         self.client.force_login(self.user)
 
         response = self.client.get(reverse('home'))
 
-        self.assertContains(response, '<span class="user-name">サイドバー太郎</span>')
+        self.assertEqual(response.context['selected_channel'], self.general)
 
     def test_lists_members_in_right_panel(self):
         get_user_model().objects.create_user(username='hanako', password='x')
